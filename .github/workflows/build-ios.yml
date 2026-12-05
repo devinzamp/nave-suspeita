@@ -53,7 +53,7 @@ jobs:
             -quit -logFile activate.log || true
           echo "--- activate.log ---"
           cat activate.log | tail -20
-          grep -qi "license" activate.log || { echo "Ativacao sem confirmacao no log"; exit 1; }
+          if grep -qi "cannot load\|no valid unity editor license\|code 400" activate.log; then echo "Ativacao da licenca falhou"; exit 1; fi
 
       - name: Build Unity (projeto Xcode)
         run: |
@@ -61,9 +61,11 @@ jobs:
           "$EDITOR" \
             -batchmode -nographics -projectPath "$PWD" -buildTarget iOS \
             -executeMethod BuildScript.BuildIOS -quit
-          echo "exit do editor: $?"
+          EDITOR_EXIT=$?
+          echo "exit do editor: $EDITOR_EXIT"
           echo "--- Editor.log (macOS) ---"
           tail -60 ~/Library/Logs/Unity/Editor.log 2>/dev/null || echo "sem Editor.log"
+          exit $EDITOR_EXIT
 
       - name: Compilar .app sem assinatura e empacotar .ipa
         run: |
