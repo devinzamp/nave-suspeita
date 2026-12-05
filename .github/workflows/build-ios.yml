@@ -26,10 +26,17 @@ jobs:
       # ("'install' is not supported by the native Unity Hub").
       # Fluxo próprio com o Unity CLI oficial (mesma ferramenta validada na VM).
       - name: Instalar Unity CLI
+        env:
+          # A sessao restaurada (secrets) foi criada pelo CLI 1.3.0 da VM.
+          # A run #21 instalou o latest do runner e `unity auth status`
+          # disse "You are not signed in": o selo nao valeu nessa versao.
+          # Fixar a mesma versao da VM para o selo ser reconhecido.
+          UNITY_CLI_VERSION: 1.3.0
         run: |
           curl -fsSL https://unity.com/install.sh | bash
           # No macOS o instalador usa o layout "home": binario em ~/.unity/bin
           echo "$HOME/.unity/bin" >> $GITHUB_PATH
+          "$HOME/.unity/bin/unity" --version
 
       - name: Instalar Editor 2022.3.50f1 + modulo iOS
         run: unity install 2022.3.50f1 --architecture arm64 -m ios --cm -y --accept-eula
