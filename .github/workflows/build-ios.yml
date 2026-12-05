@@ -45,22 +45,20 @@ jobs:
           echo "EDITOR=$EDITOR" >> $GITHUB_ENV
           echo "Editor: $EDITOR"
 
-      # O .ulf gerado na VM e vinculado a maquina dela: o runner rejeita com
-      # "Machine bindings don't match". Ativacao online direto no runner.
-      - name: Ativar licenca (online)
-        env:
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      # Ativacao online via -username/-password nao ativa no 2022.3 (login OK,
+      # mas "0 entitlements" e "No valid license"): o .ulf precisa ser gerado
+      # a partir de um .alf criado NESTE runner. Esta run so gera o .alf.
+      - name: Gerar pedido de ativacao (.alf)
         run: |
-          set +e
-          "$EDITOR" \
-            -batchmode -nographics -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" \
-            -quit -logFile activate.log
-          echo "exit da ativacao: $?"
-          echo "--- activate.log ---"
-          tail -30 activate.log 2>/dev/null || echo "sem activate.log"
-          echo "--- Editor.log (macOS) ---"
-          tail -30 ~/Library/Logs/Unity/Editor.log 2>/dev/null || echo "sem Editor.log"
+          unity license activate --generate-request Unity_v2022.3.50f1.alf
+          ls -lh Unity_v2022.3.50f1.alf
+
+      - name: Upload .alf
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Unity_v2022.3.50f1-alf
+          path: Unity_v2022.3.50f1.alf
 
       - name: Build Unity (projeto Xcode)
         run: |
