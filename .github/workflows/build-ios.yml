@@ -37,8 +37,11 @@ jobs:
       - name: Localizar Editor instalado
         run: |
           unity editors
-          EDITOR=$(find "$HOME/Unity" /Applications/Unity -maxdepth 5 -path "*2022.3.50f1/Unity.app/Contents/MacOS/Unity" 2>/dev/null | head -1)
-          if [ -z "$EDITOR" ]; then echo "Editor 2022.3.50f1 nao encontrado"; exit 1; fi
+          EDITOR="/Applications/Unity/Hub/Editor/2022.3.50f1/Unity.app/Contents/MacOS/Unity"
+          if [ ! -x "$EDITOR" ]; then
+            EDITOR=$(find "$HOME/Unity" /Applications/Unity -path "*2022.3.50f1/Unity.app/Contents/MacOS/Unity" 2>/dev/null | head -1)
+          fi
+          if [ -z "$EDITOR" ] || [ ! -x "$EDITOR" ]; then echo "Editor 2022.3.50f1 nao encontrado"; exit 1; fi
           echo "EDITOR=$EDITOR" >> $GITHUB_ENV
           echo "Editor: $EDITOR"
 
