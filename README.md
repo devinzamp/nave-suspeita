@@ -14,9 +14,13 @@ astronautas, nave em grade de salas). Sem assets, nomes ou mapas de terceiros.
 ## Gerar o IPA no GitHub
 
 1. Crie um repositório no GitHub e suba esta pasta (`nave-suspeita/`).
-2. Ative a licença Unity Personal para CI: siga o fluxo de ativação do
-   game-ci (workflow `activation.yml` do game-ci gera o arquivo de licença;
-   salve o conteúdo no secret `UNITY_LICENSE`).
+2. Ative a licença Unity Personal no seu computador (Windows ou Mac):
+   instale o Unity Hub, entre com a conta Unity, vá em
+   `Preferences > Licenses > Add > Get a free personal license` e localize
+   o arquivo gerado: Windows `C:\ProgramData\Unity\Unity_lic.ulf`,
+   Mac `/Library/Application Support/Unity/Unity_lic.ulf`.
+   A ativação manual por arquivo `.alf` não funciona mais para licenças
+   Personal (a Unity restringe ativação offline a Enterprise/Industry).
 3. Em Settings -> Secrets and variables -> Actions, crie:
    - `UNITY_LICENSE` (conteúdo do arquivo .ulf)
    - `UNITY_EMAIL` (e-mail da conta Unity)
