@@ -45,25 +45,31 @@ jobs:
           echo "EDITOR=$EDITOR" >> $GITHUB_ENV
           echo "Editor: $EDITOR"
 
-      # -serial vazio (run #19) tambem falhou: o editor ativou o entitlement,
-      # mas o servidor devolve "0 entitlement groups" para 'com.unity.editor.headless'.
-      # Rota restante (documentada pelo game-ci): gerar o .alf COM O EDITOR
-      # neste runner, ativar no site da Unity e usar o .ulf resultante.
-      # Esta run so gera o .alf; o build vai falhar por falta de licenca.
-      - name: Gerar pedido de ativacao (.alf)
+      # Rota validada na VM em 2026-12-05: o .alf nao serve (o site rejeita
+      # ativacao manual de Personal) e o -serial (run #19) nao entrega o
+      # entitlement headless ao editor. O que funciona: restaurar a sessao
+      # do Unity CLI (token selado + accounts.db, secrets UNITY_TOKEN_SEAL
+      # e UNITY_ACCOUNTS_DB) e rodar `unity license activate --personal`.
+      # Com isso o editor resolve os entitlements sem nenhum .ulf.
+      - name: Restaurar sessao Unity CLI
+        env:
+          UNITY_TOKEN_SEAL: ${{ secrets.UNITY_TOKEN_SEAL }}
+          UNITY_ACCOUNTS_DB: ${{ secrets.UNITY_ACCOUNTS_DB }}
         run: |
-          set +e
-          "$EDITOR" -batchmode -nographics -createManualActivationFile -logFile alf.log -quit
-          echo "exit da geracao do .alf: $?"
-          ls -lh *.alf 2>/dev/null || echo "nenhum .alf gerado"
-          tail -20 alf.log 2>/dev/null || echo "sem alf.log"
+          set -e
+          for base in "$HOME/.local/share" "$HOME/Library/Application Support"; do
+            mkdir -p "$base/UnityAuthBroker" "$base/unity-keyring" "$base/unityhub"
+            printf '%s' "$UNITY_TOKEN_SEAL" | base64 -d > "$base/UnityAuthBroker/token-store.seal"
+            printf '%s' "$UNITY_ACCOUNTS_DB" | base64 -d | gunzip > "$base/unityhub/accounts.db"
+            printf 'Unity sign-in is stored without the OS keyring (unity auth login --insecure-storage).\nSign in again without --insecure-storage to return to the keyring.\n' > "$base/unity-keyring/insecure-storage"
+            chmod 600 "$base/UnityAuthBroker/token-store.seal" "$base/unityhub/accounts.db" "$base/unity-keyring/insecure-storage"
+          done
+          unity auth status || { echo "ERRO: sessao CLI nao restaurada (token pode ter expirado ou nao descriptografar neste runner)"; exit 1; }
 
-      - name: Upload .alf
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Unity_v2022.3.50f1-alf
-          path: Unity_v2022.3.50f1.alf
+      - name: Ativar licenca (CLI)
+        run: |
+          set -e
+          unity license activate --personal --accept-eula
 
       - name: Build Unity (projeto Xcode)
         run: |
