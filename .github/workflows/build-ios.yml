@@ -45,17 +45,18 @@ jobs:
           echo "EDITOR=$EDITOR" >> $GITHUB_ENV
           echo "Editor: $EDITOR"
 
-      - name: Ativar licenca (.ulf)
+      # O .ulf gerado na VM e vinculado a maquina dela: o runner rejeita com
+      # "Machine bindings don't match". Ativacao online direto no runner.
+      - name: Ativar licenca (online)
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
-          printf '%s' "$UNITY_LICENSE" > Unity_lic.ulf
           "$EDITOR" \
-            -batchmode -nographics -manualLicenseFile "$PWD/Unity_lic.ulf" \
-            -quit -logFile activate.log || true
+            -batchmode -nographics -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" \
+            -quit -logFile activate.log
           echo "--- activate.log ---"
-          cat activate.log | tail -20
-          if grep -qi "cannot load\|no valid unity editor license\|code 400" activate.log; then echo "Ativacao da licenca falhou"; exit 1; fi
+          tail -20 activate.log
 
       - name: Build Unity (projeto Xcode)
         run: |
