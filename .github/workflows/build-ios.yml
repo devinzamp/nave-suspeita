@@ -21,17 +21,32 @@ jobs:
           restore-keys: |
             Library-iOS-
 
+      # game-ci/unity-builder@v4 quebrou: ele instala o Unity Hub 4.0.2 via brew
+      # e chama `Unity Hub -- --headless install`, comando removido no Hub 4
+      # ("'install' is not supported by the native Unity Hub").
+      # Fluxo próprio com o Unity CLI oficial (mesma ferramenta validada na VM).
+      - name: Instalar Unity CLI
+        run: |
+          curl -fsSL https://unity.com/install.sh | bash
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Instalar Editor 2022.3.50f1 + modulo iOS
+        run: unity install 2022.3.50f1 --architecture arm64 -m ios --cm -y --accept-eula
+
+      - name: Ativar licenca (.ulf)
+        run: |
+          printf '%s' "${{ secrets.UNITY_LICENSE }}" > Unity_lic.ulf
+          ~/Unity/Hub/Editor/2022.3.50f1/Unity.app/Contents/MacOS/Unity \
+            -batchmode -nographics -manualLicenseFile "$PWD/Unity_lic.ulf" \
+            -quit -logFile activate.log || true
+          tail -5 activate.log
+
       - name: Build Unity (projeto Xcode)
-        uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          targetPlatform: iOS
-          unityVersion: 2022.3.50f1
-          buildMethod: BuildScript.BuildIOS
-          allowDirtyBuild: true
+        run: |
+          ~/Unity/Hub/Editor/2022.3.50f1/Unity.app/Contents/MacOS/Unity \
+            -batchmode -nographics -projectPath "$PWD" -buildTarget iOS \
+            -executeMethod BuildScript.BuildIOS -logFile build.log -quit
+          tail -30 build.log
 
       - name: Compilar .app sem assinatura e empacotar .ipa
         run: |
