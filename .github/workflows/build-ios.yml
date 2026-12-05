@@ -45,30 +45,25 @@ jobs:
           echo "EDITOR=$EDITOR" >> $GITHUB_ENV
           echo "Editor: $EDITOR"
 
-      # Ativacao online no runner. Sem -serial (run #16) o editor so fez login:
-      # "No license activation found for this computer" e "0 free entitlements".
-      # Docs 2022.3: para ativar named-user license (Personal) via CLI, passar
-      # -serial sem valor. A rota .alf (run #17) nao serve: o CLI rejeitou o
-      # caminho ("Unable to generate the activation request (no path provided)",
-      # exit 6) e a ativacao manual nao suporta Personal (so Enterprise/Industry
-      # e Pro com serial). Falha alto se a ativacao falhar (run #16 passou verde
-      # com exit 1).
-      - name: Ativar licenca (online)
-        env:
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      # -serial vazio (run #19) tambem falhou: o editor ativou o entitlement,
+      # mas o servidor devolve "0 entitlement groups" para 'com.unity.editor.headless'.
+      # Rota restante (documentada pelo game-ci): gerar o .alf COM O EDITOR
+      # neste runner, ativar no site da Unity e usar o .ulf resultante.
+      # Esta run so gera o .alf; o build vai falhar por falta de licenca.
+      - name: Gerar pedido de ativacao (.alf)
         run: |
           set +e
-          "$EDITOR" \
-            -batchmode -nographics -serial -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" \
-            -quit -logFile activate.log
-          ACTIVATION_EXIT=$?
-          echo "exit da ativacao: $ACTIVATION_EXIT"
-          echo "--- activate.log ---"
-          tail -30 activate.log 2>/dev/null || echo "sem activate.log"
-          echo "--- Editor.log (macOS) ---"
-          tail -30 ~/Library/Logs/Unity/Editor.log 2>/dev/null || echo "sem Editor.log"
-          exit $ACTIVATION_EXIT
+          "$EDITOR" -batchmode -nographics -createManualActivationFile -logFile alf.log -quit
+          echo "exit da geracao do .alf: $?"
+          ls -lh *.alf 2>/dev/null || echo "nenhum .alf gerado"
+          tail -20 alf.log 2>/dev/null || echo "sem alf.log"
+
+      - name: Upload .alf
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Unity_v2022.3.50f1-alf
+          path: Unity_v2022.3.50f1.alf
 
       - name: Build Unity (projeto Xcode)
         run: |
