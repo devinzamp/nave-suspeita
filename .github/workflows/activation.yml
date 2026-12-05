@@ -8,14 +8,17 @@ jobs:
     name: Solicitar arquivo de ativação Unity
     runs-on: ubuntu-latest
     steps:
-      - name: Gerar arquivo de ativação
-        id: getManualLicenseFile
-        uses: game-ci/unity-request-activation-file@v2
-        with:
-          unityVersion: 2022.3.50f1
+      - name: Gerar arquivo de ativação (.alf) com o editor Unity
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/workspace" -w /workspace \
+            unityci/editor:2022.3.50f1-base-3 \
+            unity-editor -batchmode -nographics -createManualActivationFile -logFile - -quit || true
+          ls -la
+          test -f Unity_v2022.3.50f1.alf
 
       - name: Upload .alf
         uses: actions/upload-artifact@v4
         with:
           name: Unity_v2022.3.50f1.alf
-          path: ${{ steps.getManualLicenseFile.outputs.filePath }}
+          path: Unity_v2022.3.50f1.alf
