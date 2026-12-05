@@ -51,14 +51,19 @@ jobs:
           "$EDITOR" \
             -batchmode -nographics -manualLicenseFile "$PWD/Unity_lic.ulf" \
             -quit -logFile activate.log || true
-          tail -5 activate.log
+          echo "--- activate.log ---"
+          cat activate.log | tail -20
+          grep -qi "license" activate.log || { echo "Ativacao sem confirmacao no log"; exit 1; }
 
       - name: Build Unity (projeto Xcode)
         run: |
+          set +e
           "$EDITOR" \
             -batchmode -nographics -projectPath "$PWD" -buildTarget iOS \
-            -executeMethod BuildScript.BuildIOS -logFile build.log -quit
-          tail -30 build.log
+            -executeMethod BuildScript.BuildIOS -quit
+          echo "exit do editor: $?"
+          echo "--- Editor.log (macOS) ---"
+          tail -60 ~/Library/Logs/Unity/Editor.log 2>/dev/null || echo "sem Editor.log"
 
       - name: Compilar .app sem assinatura e empacotar .ipa
         run: |
