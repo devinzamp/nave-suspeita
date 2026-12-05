@@ -1,0 +1,57 @@
+name: Build iOS IPA (Nave Suspeita)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-ios:
+    name: Unity iOS -> IPA sem assinatura
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-iOS-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-iOS-
+
+      - name: Build Unity (projeto Xcode)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: iOS
+          unityVersion: 2022.3.50f1
+          buildMethod: BuildScript.BuildIOS
+          allowDirtyBuild: true
+
+      - name: Compilar .app sem assinatura e empacotar .ipa
+        run: |
+          set -euo pipefail
+          XCODEPROJ=$(find build/ios -maxdepth 2 -name "*.xcodeproj" | head -1)
+          echo "Projeto Xcode: $XCODEPROJ"
+          xcodebuild -project "$XCODEPROJ" -scheme Unity-iPhone \
+            -configuration Release -sdk iphoneos \
+            -derivedDataPath build/derived \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+          APP=$(find build/derived -name "*.app" -path "*Release-iphoneos*" | head -1)
+          echo "App: $APP"
+          mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          cd build/ipa && zip -r ../NaveSuspeita.ipa Payload
+          ls -lh ../NaveSuspeita.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: NaveSuspeita-ipa
+          path: build/NaveSuspeita.ipa
