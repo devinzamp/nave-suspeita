@@ -28,7 +28,8 @@ jobs:
       - name: Instalar Unity CLI
         run: |
           curl -fsSL https://unity.com/install.sh | bash
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
+          # No macOS o instalador usa o layout "home": binario em ~/.unity/bin
+          echo "$HOME/.unity/bin" >> $GITHUB_PATH
 
       - name: Instalar Editor 2022.3.50f1 + modulo iOS
         run: unity install 2022.3.50f1 --architecture arm64 -m ios --cm -y --accept-eula
