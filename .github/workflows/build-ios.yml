@@ -34,17 +34,25 @@ jobs:
       - name: Instalar Editor 2022.3.50f1 + modulo iOS
         run: unity install 2022.3.50f1 --architecture arm64 -m ios --cm -y --accept-eula
 
+      - name: Localizar Editor instalado
+        run: |
+          unity editors
+          EDITOR=$(find "$HOME/Unity" /Applications/Unity -maxdepth 5 -path "*2022.3.50f1/Unity.app/Contents/MacOS/Unity" 2>/dev/null | head -1)
+          if [ -z "$EDITOR" ]; then echo "Editor 2022.3.50f1 nao encontrado"; exit 1; fi
+          echo "EDITOR=$EDITOR" >> $GITHUB_ENV
+          echo "Editor: $EDITOR"
+
       - name: Ativar licenca (.ulf)
         run: |
           printf '%s' "${{ secrets.UNITY_LICENSE }}" > Unity_lic.ulf
-          ~/Unity/Hub/Editor/2022.3.50f1/Unity.app/Contents/MacOS/Unity \
+          "$EDITOR" \
             -batchmode -nographics -manualLicenseFile "$PWD/Unity_lic.ulf" \
             -quit -logFile activate.log || true
           tail -5 activate.log
 
       - name: Build Unity (projeto Xcode)
         run: |
-          ~/Unity/Hub/Editor/2022.3.50f1/Unity.app/Contents/MacOS/Unity \
+          "$EDITOR" \
             -batchmode -nographics -projectPath "$PWD" -buildTarget iOS \
             -executeMethod BuildScript.BuildIOS -logFile build.log -quit
           tail -30 build.log
