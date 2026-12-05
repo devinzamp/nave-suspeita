@@ -1,94 +1,29 @@
 name: Build iOS IPA (Nave Suspeita)
 
+# O projeto Xcode (build/ios) é gerado NA VM, onde o editor Unity está
+# ativado, e commitado no repo. O runner NÃO usa Unity: só xcodebuild.
+# ATENÇÃO: se mudar um script .cs, cena ou ProjectSettings, regenere o
+# build/ios na VM (./retomar-build-ios.sh) e commite de novo — o runner
+# não recompila nada do Unity, ele só empacota o projeto commitado.
 on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - 'build/ios/**'
+      - '.github/workflows/build-ios.yml'
 
 jobs:
-  build-ios:
+  build-ipa:
     name: Unity iOS -> IPA sem assinatura
     runs-on: macos-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Cache Library
-        uses: actions/cache@v4
         with:
-          path: Library
-          key: Library-iOS-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: |
-            Library-iOS-
-
-      # game-ci/unity-builder@v4 quebrou: ele instala o Unity Hub 4.0.2 via brew
-      # e chama `Unity Hub -- --headless install`, comando removido no Hub 4
-      # ("'install' is not supported by the native Unity Hub").
-      # Fluxo próprio com o Unity CLI oficial (mesma ferramenta validada na VM).
-      - name: Instalar Unity CLI
-        env:
-          # A sessao restaurada (secrets) foi criada pelo CLI 1.3.0 da VM.
-          # A run #21 instalou o latest do runner e `unity auth status`
-          # disse "You are not signed in": o selo nao valeu nessa versao.
-          # Fixar a mesma versao da VM para o selo ser reconhecido.
-          UNITY_CLI_VERSION: 1.3.0
-        run: |
-          curl -fsSL https://unity.com/install.sh | bash
-          # No macOS o instalador usa o layout "home": binario em ~/.unity/bin
-          echo "$HOME/.unity/bin" >> $GITHUB_PATH
-          "$HOME/.unity/bin/unity" --version
-
-      - name: Instalar Editor 2022.3.50f1 + modulo iOS
-        run: unity install 2022.3.50f1 --architecture arm64 -m ios --cm -y --accept-eula
-
-      - name: Localizar Editor instalado
-        run: |
-          unity editors
-          EDITOR="/Applications/Unity/Hub/Editor/2022.3.50f1/Unity.app/Contents/MacOS/Unity"
-          if [ ! -x "$EDITOR" ]; then
-            EDITOR=$(find "$HOME/Unity" /Applications/Unity -path "*2022.3.50f1/Unity.app/Contents/MacOS/Unity" 2>/dev/null | head -1)
-          fi
-          if [ -z "$EDITOR" ] || [ ! -x "$EDITOR" ]; then echo "Editor 2022.3.50f1 nao encontrado"; exit 1; fi
-          echo "EDITOR=$EDITOR" >> $GITHUB_ENV
-          echo "Editor: $EDITOR"
-
-      # Rota validada na VM em 2026-12-05: o .alf nao serve (o site rejeita
-      # ativacao manual de Personal) e o -serial (run #19) nao entrega o
-      # entitlement headless ao editor. O que funciona: restaurar a sessao
-      # do Unity CLI (token selado + accounts.db, secrets UNITY_TOKEN_SEAL
-      # e UNITY_ACCOUNTS_DB) e rodar `unity license activate --personal`.
-      # Com isso o editor resolve os entitlements sem nenhum .ulf.
-      - name: Restaurar sessao Unity CLI
-        env:
-          UNITY_TOKEN_SEAL: ${{ secrets.UNITY_TOKEN_SEAL }}
-          UNITY_ACCOUNTS_DB: ${{ secrets.UNITY_ACCOUNTS_DB }}
-        run: |
-          set -e
-          for base in "$HOME/.local/share" "$HOME/Library/Application Support"; do
-            mkdir -p "$base/UnityAuthBroker" "$base/unity-keyring" "$base/unityhub"
-            printf '%s' "$UNITY_TOKEN_SEAL" | base64 -d > "$base/UnityAuthBroker/token-store.seal"
-            printf '%s' "$UNITY_ACCOUNTS_DB" | base64 -d | gunzip > "$base/unityhub/accounts.db"
-            printf 'Unity sign-in is stored without the OS keyring (unity auth login --insecure-storage).\nSign in again without --insecure-storage to return to the keyring.\n' > "$base/unity-keyring/insecure-storage"
-            chmod 600 "$base/UnityAuthBroker/token-store.seal" "$base/unityhub/accounts.db" "$base/unity-keyring/insecure-storage"
-          done
-          unity auth status || { echo "ERRO: sessao CLI nao restaurada (token pode ter expirado ou nao descriptografar neste runner)"; exit 1; }
-
-      - name: Ativar licenca (CLI)
-        run: |
-          set -e
-          unity license activate --personal --accept-eula
-
-      - name: Build Unity (projeto Xcode)
-        run: |
-          set +e
-          "$EDITOR" \
-            -batchmode -nographics -projectPath "$PWD" -buildTarget iOS \
-            -executeMethod BuildScript.BuildIOS -quit
-          EDITOR_EXIT=$?
-          echo "exit do editor: $EDITOR_EXIT"
-          echo "--- Editor.log (macOS) ---"
-          tail -60 ~/Library/Logs/Unity/Editor.log 2>/dev/null || echo "sem Editor.log"
-          exit $EDITOR_EXIT
+          # libiPhone-lib.a (196 MB) está no Git LFS; sem isso o runner
+          # recebe só o ponteiro e o link falha.
+          lfs: true
 
       - name: Compilar .app sem assinatura e empacotar .ipa
         run: |

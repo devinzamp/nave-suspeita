@@ -119,7 +119,7 @@ public class GameBootstrap : MonoBehaviour
         string[] names = { "Fios", "Combustível", "Reator", "Oxigênio", "Comunicações", "Escudos", "Navegação", "MedBay", "Motores" };
         Color[] colors =
         {
-            Color.yellow, Color.orange, Color.red, Color.cyan, Color.magenta,
+            Color.yellow, new Color(1f, 0.65f, 0f), Color.red, Color.cyan, Color.magenta,
             Color.blue, Color.green, Color.white, Color.gray
         };
         for (int i = 0; i < rooms.Count; i++)
