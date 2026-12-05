@@ -46,8 +46,10 @@ jobs:
           echo "Editor: $EDITOR"
 
       - name: Ativar licenca (.ulf)
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         run: |
-          printf '%s' "${{ secrets.UNITY_LICENSE }}" > Unity_lic.ulf
+          printf '%s' "$UNITY_LICENSE" > Unity_lic.ulf
           "$EDITOR" \
             -batchmode -nographics -manualLicenseFile "$PWD/Unity_lic.ulf" \
             -quit -logFile activate.log || true
